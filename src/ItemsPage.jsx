@@ -118,6 +118,7 @@ export default function ItemsPage({ stock, onChanged }) {
   const [qty, setQty] = useState('');
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(todayStr());
+  const [dateChosen, setDateChosen] = useState(false); // until chosen, the purchase uses today's date
   const [payment, setPayment] = useState('Cash');
   const [q, setQ] = useState('');
   const [error, setError] = useState('');
@@ -142,12 +143,13 @@ export default function ItemsPage({ stock, onChanged }) {
     const n = Number(qty) || 0;
     const a = Number(amount) || 0;
     if (!clean) return;
-    const exists = stock.some((x) => x.name.toLowerCase() === clean.toLowerCase());
+    const existing = stock.find((x) => x.name.toLowerCase() === clean.toLowerCase());
+    const exists = !!existing;
     try {
       if (n > 0 || a > 0) {
         if (!(n > 0)) return setError(t('stockNeedQty'));
         if (!(a > 0)) return setError(t('stockNeedAmount'));
-        await api.add({ date, kind: 'expense', category: 'Spare parts purchase', item: clean, quantity: n, amount: a, payment });
+        await api.add({ date: dateChosen ? date : todayStr(), kind: 'expense', category: 'Spare parts purchase', item: existing ? existing.name : clean, quantity: n, amount: a, payment });
         setOk(t('stockAdded'));
       } else {
         if (exists) return setError(t('itemExists'));
@@ -179,13 +181,16 @@ export default function ItemsPage({ stock, onChanged }) {
 
   async function saveEdit() {
     setRowError('');
+    const clean = editing.name.trim();
+    if (!clean) return setRowError(t('saveFailed'));
+    if (stock.some((x) => x.id !== editing.id && x.name.toLowerCase() === clean.toLowerCase())) return setRowError(t('itemExists'));
     try {
       await api.updateProduct(editing.id, { name: editing.name, opening_qty: editing.opening_qty });
       setEditing(null);
       setOpen(null); // the item may have a new name
       onChanged();
     } catch {
-      setRowError(t('itemExists'));
+      setRowError(t('saveFailed'));
     }
   }
 
@@ -237,7 +242,7 @@ export default function ItemsPage({ stock, onChanged }) {
         </label>
         <label className="field">
           <span className="field-label">{t('date')}</span>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+          <input type="date" value={dateChosen ? date : todayStr()} onChange={(e) => { setDateChosen(true); setDate(e.target.value); }} required />
         </label>
         <label className="field">
           <span className="field-label">{t('paidBy')}</span>

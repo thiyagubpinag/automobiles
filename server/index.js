@@ -52,6 +52,9 @@ function autoBackup() {
   const d = new Date();
   try {
     backup(`auto-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}.db`);
+    // keep only the 14 newest automatic backups (manual "Backup now" files are never deleted)
+    const autos = fs.readdirSync(backupDir).filter((n) => /^auto-[\d-]+\.db$/.test(n)).sort();
+    for (const n of autos.slice(0, -14)) fs.rmSync(path.join(backupDir, n), { force: true });
   } catch (err) {
     console.error('Automatic backup failed:', err.message);
   }

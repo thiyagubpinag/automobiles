@@ -11,6 +11,8 @@ export default function EntryPage({ kind, itemNames, stock, todayEntries, onSave
   const categories = isIn ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
   const blank = { date: todayStr(), category: categories[0], item: '', quantity: '', vehicle: '', description: '', payment: 'Cash', amount: '' };
   const [f, setF] = useState(blank);
+  // until the user picks a date themselves, entries use TODAY's date (even if the page was left open overnight)
+  const [dateChosen, setDateChosen] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -29,7 +31,8 @@ export default function EntryPage({ kind, itemNames, stock, todayEntries, onSave
     setError('');
     setSaving(true);
     try {
-      await api.add({ ...f, kind });
+      // an item from the list is saved with the list's spelling, so "brake PAD" and "Brake pad" stay one item
+      await api.add({ ...f, date: dateChosen ? f.date : todayStr(), item: listed ? listed.name : f.item, kind });
       setF({ ...blank, date: f.date, category: f.category, payment: f.payment });
       setSaved(true);
       onSaved();
@@ -125,7 +128,7 @@ export default function EntryPage({ kind, itemNames, stock, todayEntries, onSave
           <div className="row3">
             <label className="field">
               <span className="field-label">{t('date')}</span>
-              <input type="date" value={f.date} onChange={set('date')} required />
+              <input type="date" value={dateChosen ? f.date : todayStr()} onChange={(e) => { setDateChosen(true); set('date')(e); }} required />
             </label>
             <label className="field">
               <span className="field-label">{t('vehicle')}</span>

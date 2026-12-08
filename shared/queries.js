@@ -1,7 +1,9 @@
 // SQL and validation shared by the desktop server (server/index.js) and the Android app (src/api.js),
 // so both always behave the same way.
 
-// dates are stored as text YYYY-MM-DD
+// dates are stored as text YYYY-MM-DD.
+// `products` is the item list: names shown in the item box, with the stock the shop already had at the start.
+// (No SQL comments inside SCHEMA: the Android SQLite plugin splits it into statements itself.)
 export const SCHEMA = `
   CREATE TABLE IF NOT EXISTS entries (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -19,7 +21,6 @@ export const SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS idx_entries_date ON entries(date);
 
-  -- The item list: names shown in the item box, with the stock the shop already had at the start
   CREATE TABLE IF NOT EXISTS products (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE COLLATE NOCASE,

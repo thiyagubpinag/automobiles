@@ -105,11 +105,20 @@ async function writeBackup(path, directory) {
   return Filesystem.writeFile({ path, data: await snapshot(), directory, encoding: Encoding.UTF8, recursive: true });
 }
 
-// One file per day inside the app's private storage, refreshed after every add/delete
+// Deletes the oldest backup files so the folder cannot grow forever: keeps `keep` newest files that start with `prefix`
+async function prune(prefix, keep) {
+  const { Filesystem, Directory } = await import('@capacitor/filesystem');
+  const { files } = await Filesystem.readdir({ path: 'backups', directory: Directory.Data });
+  const names = files.map((f) => f.name ?? f).filter((n) => n.startsWith(prefix) && n.endsWith('.json')).sort();
+  for (const n of names.slice(0, -keep)) await Filesystem.deleteFile({ path: `backups/${n}`, directory: Directory.Data });
+}
+
+// One file per day inside the app's private storage, refreshed after every add/delete (last 7 days kept)
 async function autoBackup() {
   try {
     const { Directory } = await import('@capacitor/filesystem');
     await writeBackup(`backups/auto-${dayStamp(new Date())}.json`, Directory.Data);
+    await prune('auto-', 7);
   } catch (err) {
     console.error('Automatic backup failed', err);
   }
@@ -194,6 +203,7 @@ const nativeApi = {
     const name = `backup-${dayStamp(d)}_${p2(d.getHours())}-${p2(d.getMinutes())}-${p2(d.getSeconds())}.json`;
     const { Directory } = await import('@capacitor/filesystem');
     await writeBackup(`backups/${name}`, Directory.Data);
+    await prune('backup-', 10).catch(() => {}); // keep the last 10 manual backups inside the app
     const { uri } = await writeBackup(name, Directory.Cache);
     try {
       const { Share } = await import('@capacitor/share');
