@@ -1,0 +1,11 @@
+{
+  "appId": "com.shop.revenue",
+  "appName": "Shop Revenue",
+  "webDir": "dist",
+  "backgroundColor": "#0b1f4d",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

@@ -5,6 +5,7 @@ import Logo from './Logo.jsx';
 import EntryPage from './EntryPage.jsx';
 import Dashboard from './Dashboard.jsx';
 import Records from './Records.jsx';
+import { api } from './api.js';
 import { rangeFor, todayStr } from './util.js';
 
 const TABS = [
@@ -33,14 +34,7 @@ export default function App() {
   async function backupNow() {
     setBackupMsg(t('backupSaving'));
     try {
-      const res = await fetch('/api/backup', { method: 'POST' });
-      if (!res.ok) throw new Error();
-      const body = await res.json();
-      setBackupMsg(t('backupSaved', { name: body.name }));
-      // also download a copy, e.g. to save on a USB drive
-      const a = document.createElement('a');
-      a.href = `/api/backup/${body.name}`;
-      a.click();
+      setBackupMsg(t('backupSaved', { name: await api.backup() }));
     } catch {
       setBackupMsg(t('backupFailed'));
     }
@@ -49,21 +43,19 @@ export default function App() {
   const load = useCallback(async () => {
     try {
       const { from, to } = rangeFor(range);
-      const q = `from=${from}&to=${to}`;
       const today = todayStr();
       const [e, d, i, n, td] = await Promise.all([
-        fetch(`/api/entries?${q}`),
-        fetch(`/api/daily?${q}`),
-        fetch(`/api/items?${q}`),
-        fetch('/api/item-names'),
-        fetch(`/api/entries?from=${today}&to=${today}`),
+        api.entries(from, to),
+        api.daily(from, to),
+        api.items(from, to),
+        api.itemNames(),
+        api.entries(today, today),
       ]);
-      if (![e, d, i, n, td].every((r) => r.ok)) throw new Error();
-      setEntries(await e.json());
-      setDaily(await d.json());
-      setItems(await i.json());
-      setItemNames(await n.json());
-      setTodayEntries(await td.json());
+      setEntries(e);
+      setDaily(d);
+      setItems(i);
+      setItemNames(n);
+      setTodayEntries(td);
       setError(false);
     } catch {
       setError(true);
@@ -76,8 +68,11 @@ export default function App() {
 
   async function remove(id) {
     if (!window.confirm(t('confirmDelete'))) return;
-    await fetch(`/api/entries/${id}`, { method: 'DELETE' });
-    load();
+    try {
+      await api.remove(id);
+    } finally {
+      load();
+    }
   }
 
   return (

@@ -43,3 +43,28 @@ Older notes:
 The app opens in **Tamil (தமிழ்)** by default. Use the language box at the top to switch to English; the choice is remembered on that computer.
 Existing entries keep working in either language (categories are stored once and only their display text is translated).
 To add another language, edit `src/i18n.jsx`: copy the `ta` block, translate the values and add it to `LANGUAGES`.
+
+## Android app (runs fully on the phone, no computer needed)
+The same app can be installed on an Android phone. It has its **own SQLite database stored on the phone**
+(separate from the `data/shop.db` file on the computer). Needs Android 8.0 or newer.
+
+One-time setup on the computer:
+1. Install **Android Studio** (https://developer.android.com/studio). It includes the Java and Android SDK needed.
+   When it asks, let it install the SDK platform it suggests (API 37).
+2. In this project folder run `npm install` once.
+
+Build and run:
+1. `npm run android:sync` – builds the website and copies it into the `android/` project (repeat after every code change).
+2. `npm run android:open` – opens the project in Android Studio. Wait for the "Gradle sync" to finish.
+3. **On a phone:** turn on *Developer options → USB debugging*, connect the phone with a USB cable, choose it in the device list at the top and press the green **Run** button.
+   **On an emulator:** create one in *Device Manager* and press **Run**.
+
+Make an installable APK file to give to the shop:
+- Android Studio → **Build → Build Bundle(s) / APK(s) → Build APK(s)**. The file appears in `android/app/build/outputs/apk/debug/app-debug.apk`.
+- Send it to the phone (USB, WhatsApp, Drive), open it and allow *Install unknown apps* when asked.
+
+Notes
+- **Backup now** on the phone saves a `backup-<date>_<time>.json` file and opens the share sheet – send it to Google Drive / WhatsApp / e-mail to keep it safe. A copy of the day's data is also refreshed automatically inside the app after every change.
+- **Uninstalling the app deletes its data**, so take a backup first. (Restoring a backup file back into the app is not built yet.)
+- The app icon is made from `assets/`; to change it run `npx @capacitor/assets generate --android`.
+- The desktop app (`npm start`) and the Android app share the same code and the same database layout (`shared/queries.js`).

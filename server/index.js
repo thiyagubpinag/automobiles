@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SCHEMA, SQL, isDate, validateEntry } from '../shared/queries.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataDir = process.env.DATA_DIR || path.join(root, 'data');
@@ -12,20 +13,7 @@ fs.mkdirSync(backupDir, { recursive: true });
 // The whole database is this one file. Copy it to back up your data.
 const dbFile = path.join(dataDir, 'shop.db');
 const db = new DatabaseSync(dbFile);
-db.exec(`
-  CREATE TABLE IF NOT EXISTS entries (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    date TEXT NOT NULL,                       -- YYYY-MM-DD
-    kind TEXT NOT NULL CHECK (kind IN ('income','expense')),
-    category TEXT NOT NULL,
-    description TEXT NOT NULL DEFAULT '',
-    vehicle TEXT NOT NULL DEFAULT '',
-    payment TEXT NOT NULL DEFAULT 'cash',
-    amount REAL NOT NULL CHECK (amount > 0),
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  );
-  CREATE INDEX IF NOT EXISTS idx_entries_date ON entries(date);
-`);
+db.exec(SCHEMA);
 
 // Add item name / quantity columns to databases created before this feature existed
 const cols = db.prepare('PRAGMA table_info(entries)').all().map((c) => c.name);
@@ -73,37 +61,27 @@ app.get('/api/backup/:name', (req, res) => {
   res.download(file);
 });
 
-const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
-
 // List entries between ?from= and ?to= (inclusive)
 app.get('/api/entries', (req, res) => {
   const { from, to } = req.query;
   if (!isDate(from) || !isDate(to)) return res.status(400).json({ error: 'from/to must be YYYY-MM-DD' });
   const rows = db
-    .prepare('SELECT * FROM entries WHERE date BETWEEN ? AND ? ORDER BY date DESC, id DESC')
+    .prepare(SQL.list)
     .all(from, to);
   res.json(rows);
 });
 
 app.post('/api/entries', (req, res) => {
-  const { date, kind, category, description = '', vehicle = '', payment = 'cash', amount, item = '', quantity = 0 } = req.body;
-  const amt = Number(amount);
-  const qty = Number(quantity) || 0;
-  if (qty < 0) return res.status(400).json({ error: 'Quantity cannot be negative' });
-  if (!isDate(date)) return res.status(400).json({ error: 'Invalid date' });
-  if (!['income', 'expense'].includes(kind)) return res.status(400).json({ error: 'Invalid type' });
-  if (!category) return res.status(400).json({ error: 'Category required' });
-  if (!(amt > 0)) return res.status(400).json({ error: 'Amount must be more than 0' });
-  const info = db
-    .prepare('INSERT INTO entries (date, kind, category, description, vehicle, payment, amount, item, quantity) VALUES (?,?,?,?,?,?,?,?,?)')
-    .run(date, kind, category, description, vehicle, payment, amt, String(item).trim(), qty);
+  const v = validateEntry(req.body);
+  if (v.error) return res.status(400).json({ error: v.error });
+  const info = db.prepare(SQL.insert).run(...v.params);
   autoBackup();
   res.status(201).json({ id: Number(info.lastInsertRowid) });
 });
 
 // Item names used before (for suggestions while typing)
 app.get('/api/item-names', (_req, res) => {
-  const rows = db.prepare("SELECT item FROM entries WHERE item <> '' GROUP BY item COLLATE NOCASE ORDER BY item COLLATE NOCASE").all();
+  const rows = db.prepare(SQL.itemNames).all();
   res.json(rows.map((r) => r.item));
 });
 
@@ -112,21 +90,13 @@ app.get('/api/items', (req, res) => {
   const { from, to } = req.query;
   if (!isDate(from) || !isDate(to)) return res.status(400).json({ error: 'from/to must be YYYY-MM-DD' });
   const rows = db
-    .prepare(
-      `SELECT item,
-              COALESCE(SUM(CASE WHEN kind='income'  THEN quantity END),0) AS sold_qty,
-              COALESCE(SUM(CASE WHEN kind='income'  THEN amount   END),0) AS sold_amount,
-              COALESCE(SUM(CASE WHEN kind='expense' THEN quantity END),0) AS bought_qty,
-              COALESCE(SUM(CASE WHEN kind='expense' THEN amount   END),0) AS bought_amount
-       FROM entries WHERE item <> '' AND date BETWEEN ? AND ?
-       GROUP BY item COLLATE NOCASE ORDER BY item COLLATE NOCASE`
-    )
+    .prepare(SQL.items)
     .all(from, to);
   res.json(rows);
 });
 
 app.delete('/api/entries/:id', (req, res) => {
-  db.prepare('DELETE FROM entries WHERE id = ?').run(Number(req.params.id));
+  db.prepare(SQL.remove).run(Number(req.params.id));
   autoBackup();
   res.status(204).end();
 });
@@ -136,12 +106,7 @@ app.get('/api/daily', (req, res) => {
   const { from, to } = req.query;
   if (!isDate(from) || !isDate(to)) return res.status(400).json({ error: 'from/to must be YYYY-MM-DD' });
   const rows = db
-    .prepare(
-      `SELECT date,
-              COALESCE(SUM(CASE WHEN kind='income'  THEN amount END),0) AS income,
-              COALESCE(SUM(CASE WHEN kind='expense' THEN amount END),0) AS expense
-       FROM entries WHERE date BETWEEN ? AND ? GROUP BY date ORDER BY date`
-    )
+    .prepare(SQL.daily)
     .all(from, to);
   res.json(rows);
 });

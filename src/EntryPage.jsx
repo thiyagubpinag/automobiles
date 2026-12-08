@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLang } from './i18n.jsx';
 import Icon from './Icons.jsx';
+import { api } from './api.js';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENTS, money, todayStr } from './util.js';
 
 // One page used for both "Money In" and "Money Out" (kind = 'income' | 'expense').
@@ -28,12 +29,7 @@ export default function EntryPage({ kind, itemNames, todayEntries, onSaved }) {
     setError('');
     setSaving(true);
     try {
-      const res = await fetch('/api/entries', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...f, kind }),
-      });
-      if (!res.ok) throw new Error();
+      await api.add({ ...f, kind });
       setF({ ...blank, date: f.date, category: f.category, payment: f.payment });
       setSaved(true);
       onSaved();
