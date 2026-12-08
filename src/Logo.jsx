@@ -2,7 +2,7 @@
 export default function Logo({ size = 44 }) {
   const teeth = Array.from({ length: 8 }, (_, i) => i * 45);
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" role="img" aria-label="Shop Revenue logo">
+    <svg width={size} height={size} viewBox="0 0 48 48" role="img" aria-label="Garage Ledger logo">
       <defs>
         <linearGradient id="logo-bg" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#38bdf8" />

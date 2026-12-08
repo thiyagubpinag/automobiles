@@ -3,6 +3,36 @@ import Icon from './Icons.jsx';
 import RangeTabs from './RangeTabs.jsx';
 import { compact, money } from './util.js';
 
+// Days -> bars. A long range (more than ~5 weeks) is summed per month so the bars stay readable.
+function bars(daily, locale) {
+  const span = daily.length > 1 ? (new Date(daily[daily.length - 1].date) - new Date(daily[0].date)) / 86400000 : 0;
+  if (span <= 35) return { byMonth: false, items: daily.map((d) => ({ key: d.date, label: d.date.slice(8), tip: d.date, income: d.income, expense: d.expense })) };
+  const m = new Map();
+  for (const d of daily) {
+    const k = d.date.slice(0, 7);
+    const cur = m.get(k) || { key: k, income: 0, expense: 0 };
+    cur.income += d.income;
+    cur.expense += d.expense;
+    m.set(k, cur);
+  }
+  // every month from the first to the last one gets a bar, also months with no entries (zero)
+  const items = [];
+  const first = [...m.keys()][0];
+  const last = [...m.keys()].pop();
+  let y = Number(first.slice(0, 4));
+  let mo = Number(first.slice(5, 7));
+  for (;;) {
+    const key = `${y}-${String(mo).padStart(2, '0')}`;
+    const x = m.get(key) || { key, income: 0, expense: 0 };
+    const label = new Date(y, mo - 1, 1).toLocaleDateString(locale, { month: 'short', year: '2-digit' });
+    items.push({ ...x, label, tip: label });
+    if (key >= last) break;
+    mo++;
+    if (mo > 12) { mo = 1; y++; }
+  }
+  return { byMonth: true, items };
+}
+
 function Chart({ days }) {
   const { t } = useLang();
   const max = Math.max(1, ...days.map((d) => Math.max(d.income, d.expense)));
@@ -19,12 +49,12 @@ function Chart({ days }) {
       </div>
       <div className="cols">
         {days.map((d, i) => (
-          <div className="col" key={d.date} title={`${d.date}\n${t('legendIn')}: ${money(d.income)}\n${t('legendOut')}: ${money(d.expense)}`}>
+          <div className="col" key={d.key} title={`${d.tip}\n${t('legendIn')}: ${money(d.income)}\n${t('legendOut')}: ${money(d.expense)}`}>
             <div className="bars">
               <i className="in" style={{ height: `${(d.income / max) * 100}%` }} />
               <i className="out" style={{ height: `${(d.expense / max) * 100}%` }} />
             </div>
-            <span className="lbl">{i % every === 0 ? d.date.slice(8) : ''}</span>
+            <span className="lbl">{i % every === 0 ? d.label : ''}</span>
           </div>
         ))}
       </div>
@@ -68,8 +98,9 @@ function groupByCategory(entries, kind) {
   return [...m].map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount);
 }
 
-export default function Dashboard({ range, setRange, entries, daily, items }) {
-  const { t } = useLang();
+export default function Dashboard({ range, setRange, custom, setCustom, entries, daily, items }) {
+  const { t, locale } = useLang();
+  const chart = bars(daily, locale);
   const income = entries.filter((x) => x.kind === 'income').reduce((s, x) => s + x.amount, 0);
   const expense = entries.filter((x) => x.kind === 'expense').reduce((s, x) => s + x.amount, 0);
   const profit = income - expense;
@@ -83,7 +114,7 @@ export default function Dashboard({ range, setRange, entries, daily, items }) {
           </span>
           <h2>{t('tabDash')}</h2>
         </div>
-        <RangeTabs range={range} setRange={setRange} />
+        <RangeTabs range={range} setRange={setRange} custom={custom} setCustom={setCustom} />
       </div>
 
       <div className="kpis">
@@ -128,12 +159,12 @@ export default function Dashboard({ range, setRange, entries, daily, items }) {
       {daily.length > 1 && (
         <div className="card">
           <div className="card-head">
-            <h3>{t('dayByDay')}</h3>
+            <h3>{t(chart.byMonth ? 'monthByMonth' : 'dayByDay')}</h3>
             <span className="legend">
               <i className="in" /> {t('legendIn')} <i className="out" /> {t('legendOut')}
             </span>
           </div>
-          <Chart days={daily} />
+          <Chart days={chart.items} />
         </div>
       )}
 

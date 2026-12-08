@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Shop Revenue</string>
-    <string name="title_activity_main">Shop Revenue</string>
+    <string name="app_name">Garage Ledger</string>
+    <string name="title_activity_main">Garage Ledger</string>
     <string name="package_name">com.shop.revenue</string>
     <string name="custom_url_scheme">com.shop.revenue</string>
 </resources>

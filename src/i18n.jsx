@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 // Category / payment keys (e.g. 'Washing', 'Cash') are what is stored in the database;
 // only their display text is translated, so old entries keep working in any language.
 const en = {
-  appTitle: 'Shop Revenue',
+  appTitle: 'Garage Ledger',
   tagline: 'Automobile shop accounts',
   language: 'Language',
   tabIn: 'Money In',
@@ -91,6 +91,15 @@ const en = {
   week: 'Last 7 days',
   month: 'This month',
   '30': 'Last 30 days',
+  prev: 'Last month',
+  '2m': 'Last 2 months',
+  '3m': 'Last 3 months',
+  '6m': 'Last 6 months',
+  '1y': 'Last 1 year',
+  custom: 'Pick dates',
+  from: 'From',
+  to: 'To',
+  monthByMonth: 'Month by month',
   moneyIn: 'Money In',
   moneyOut: 'Money Out',
   profit: 'Profit',
@@ -128,7 +137,7 @@ const en = {
 };
 
 const ta = {
-  appTitle: 'கடை வருவாய்',
+  appTitle: 'கேரேஜ் கணக்கு',
   tagline: 'ஆட்டோமொபைல் கடை கணக்கு',
   language: 'மொழி',
   tabIn: 'வரவு',
@@ -215,6 +224,15 @@ const ta = {
   week: 'கடந்த 7 நாட்கள்',
   month: 'இந்த மாதம்',
   '30': 'கடந்த 30 நாட்கள்',
+  prev: 'கடந்த மாதம்',
+  '2m': 'கடந்த 2 மாதங்கள்',
+  '3m': 'கடந்த 3 மாதங்கள்',
+  '6m': 'கடந்த 6 மாதங்கள்',
+  '1y': 'கடந்த 1 வருடம்',
+  custom: 'தேதி தேர்வு',
+  from: 'முதல்',
+  to: 'வரை',
+  monthByMonth: 'மாதம் வாரியாக',
   moneyIn: 'வரவு',
   moneyOut: 'செலவு',
   profit: 'லாபம்',

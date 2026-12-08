@@ -4,7 +4,7 @@ import Icon from './Icons.jsx';
 import RangeTabs from './RangeTabs.jsx';
 import { money } from './util.js';
 
-export default function Records({ range, setRange, entries, onDelete }) {
+export default function Records({ range, setRange, custom, setCustom, entries, onDelete }) {
   const { t, tc } = useLang();
   const [type, setType] = useState('all');
   const [q, setQ] = useState('');
@@ -26,7 +26,7 @@ export default function Records({ range, setRange, entries, onDelete }) {
           </span>
           <h2>{t('tabList')}</h2>
         </div>
-        <RangeTabs range={range} setRange={setRange} />
+        <RangeTabs range={range} setRange={setRange} custom={custom} setCustom={setCustom} />
       </div>
 
       <div className="card">

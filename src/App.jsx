@@ -25,6 +25,7 @@ export default function App() {
     setTabState(k);
   };
   const [range, setRange] = useState('month');
+  const [custom, setCustom] = useState(() => ({ from: rangeFor('month').from, to: todayStr() })); // for the 'Custom' range
   const [entries, setEntries] = useState([]);
   const [todayEntries, setTodayEntries] = useState([]);
   const [daily, setDaily] = useState([]);
@@ -60,7 +61,7 @@ export default function App() {
 
   const load = useCallback(async () => {
     try {
-      const { from, to } = rangeFor(range);
+      const { from, to } = rangeFor(range, custom);
       const today = todayStr();
       const [e, d, i, n, td, st] = await Promise.all([
         api.entries(from, to),
@@ -80,7 +81,7 @@ export default function App() {
     } catch {
       setError(true);
     }
-  }, [range]);
+  }, [range, custom]);
 
   useEffect(() => {
     load();
@@ -148,8 +149,8 @@ export default function App() {
         {tab === 'in' && <EntryPage kind="income" itemNames={itemNames} stock={stock} todayEntries={todayEntries} onSaved={load} />}
         {tab === 'out' && <EntryPage kind="expense" itemNames={itemNames} stock={stock} todayEntries={todayEntries} onSaved={load} />}
         {tab === 'stock' && <ItemsPage stock={stock} onChanged={load} />}
-        {tab === 'dash' && <Dashboard range={range} setRange={setRange} entries={entries} daily={daily} items={items} />}
-        {tab === 'list' && <Records range={range} setRange={setRange} entries={entries} onDelete={remove} />}
+        {tab === 'dash' && <Dashboard range={range} setRange={setRange} custom={custom} setCustom={setCustom} entries={entries} daily={daily} items={items} />}
+        {tab === 'list' && <Records range={range} setRange={setRange} custom={custom} setCustom={setCustom} entries={entries} onDelete={remove} />}
       </main>
     </>
   );

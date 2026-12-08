@@ -1,4 +1,4 @@
-# Automobile Shop Revenue
+# Garage Ledger – Automobile Shop Revenue
 
 Simple local app to record daily money in / money out for an automobile shop and see revenue and profit.
 Everything runs on your own computer. Data is stored in one SQLite file: `data/shop.db`.
@@ -31,7 +31,7 @@ Four tabs at the top (bottom bar on a phone):
 Older notes:
 1. Choose **Money In** (customer paid) or **Money Out** (shop spent).
 2. Pick what it was for, type the amount, press **Save entry**.
-3. Use Today / Last 7 days / This month / Last 30 days to see totals, profit and a day-by-day chart.
+3. Pick a period to see totals, profit and a chart: Today, Last 7 days, This month, Last month, Last 30 days, Last 2 / 3 / 6 months, Last 1 year, All time, or "Pick dates" for your own From/To range.
 
 ## Items & stock
 The **Items** tab (பொருட்கள்) is your item list. Items added here appear as suggestions in the *Item name* box on the Money In / Money Out pages, and any new item name you type there is added to the list automatically.

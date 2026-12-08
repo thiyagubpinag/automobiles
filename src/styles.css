@@ -165,6 +165,11 @@ svg { flex-shrink: 0; }
 /* ---------- pills / range ---------- */
 .pills { display: flex; gap: 4px; flex-wrap: wrap; background: #e6ebf3; padding: 4px; border-radius: 12px; }
 .pills button { border: 0; background: transparent; padding: 8px 14px; border-radius: 9px; font-weight: 600; font-size: 14px; color: #475569; }
+.range { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.custom-range { display: flex; gap: 10px; flex-wrap: wrap; }
+.custom-range label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.custom-range input { padding: 7px 10px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; outline: none; }
+.custom-range input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15); }
 .pills button.on { background: #fff; color: var(--navy); box-shadow: 0 1px 4px rgba(15, 23, 42, 0.15); }
 
 /* ---------- dashboard ---------- */
