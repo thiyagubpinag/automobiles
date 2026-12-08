@@ -65,6 +65,7 @@ Make an installable APK file to give to the shop:
 
 Notes
 - **Backup now** on the phone saves a `backup-<date>_<time>.json` file and opens the share sheet – send it to Google Drive / WhatsApp / e-mail to keep it safe. A copy of the day's data is also refreshed automatically inside the app after every change.
-- **Uninstalling the app deletes its data**, so take a backup first. (Restoring a backup file back into the app is not built yet.)
+- **Uninstalling the app deletes its data**, so take a backup first.
+- **Restore (மீட்டெடு):** press **Restore** at the top and pick a backup `.json` file (the one made by *Backup now* on the phone). Entries that are missing are added back; entries already in the app are skipped, so restoring the same file twice does not create duplicates. It never deletes anything. Every entry has a permanent unique ID (`uid`, a random UUID made when the entry is saved and stored in backups) and that ID decides "already in the app". Entries made before IDs existed got an ID worked out from their contents, so old backup files still restore without duplicates. Deleting an entry and then restoring an old backup brings it back. A backup from the phone can also be restored into the desktop app the same way. (The desktop *Backup now* makes a `.db` file; to restore that one, stop the app and copy it over `data/shop.db`.)
 - The app icon is made from `assets/`; to change it run `npx @capacitor/assets generate --android`.
 - The desktop app (`npm start`) and the Android app share the same code and the same database layout (`shared/queries.js`).

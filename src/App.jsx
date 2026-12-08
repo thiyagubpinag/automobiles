@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LANGUAGES, useLang } from './i18n.jsx';
 import Icon from './Icons.jsx';
 import Logo from './Logo.jsx';
@@ -37,6 +37,21 @@ export default function App() {
       setBackupMsg(t('backupSaved', { name: await api.backup() }));
     } catch {
       setBackupMsg(t('backupFailed'));
+    }
+  }
+
+  const fileInput = useRef(null);
+  async function restoreFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // lets the same file be chosen again later
+    if (!file) return;
+    setBackupMsg(t('restoring'));
+    try {
+      const r = await api.restore(await file.text());
+      setBackupMsg(t('restoreDone', r) + (r.invalid ? t('restoreInvalid', r) : ''));
+      load();
+    } catch {
+      setBackupMsg(t('restoreFailed'));
     }
   }
 
@@ -107,6 +122,11 @@ export default function App() {
                 ))}
               </select>
             </label>
+            <input ref={fileInput} type="file" hidden onChange={restoreFile} />
+            <button className="restore" onClick={() => fileInput.current.click()} title={t('restore')}>
+              <Icon name="restore" size={18} />
+              <span>{t('restore')}</span>
+            </button>
             <button className="backup" onClick={backupNow} title={t('backupNow')}>
               <Icon name="backup" size={18} />
               <span>{t('backupNow')}</span>

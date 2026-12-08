@@ -67,6 +67,11 @@ svg { flex-shrink: 0; }
   border: 0; border-radius: 10px; background: var(--amber); color: #3b2a00; font-weight: 700; white-space: nowrap;
 }
 .backup:hover { background: #fcd34d; }
+.restore {
+  display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; white-space: nowrap; font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 10px; background: rgba(255, 255, 255, 0.12); color: #fff;
+}
+.restore:hover { background: rgba(255, 255, 255, 0.22); }
 
 /* ---------- layout ---------- */
 .main { width: 100%; max-width: 1280px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
@@ -222,19 +227,21 @@ tbody tr:hover { background: #f8fafc; }
 .del:hover { color: var(--out-dark); background: var(--out-soft); }
 
 /* ---------- responsive ---------- */
-@media (max-width: 980px) {
-  .kpis { grid-template-columns: repeat(2, 1fr); }
+@media (max-width: 1240px) {
   .topbar-in { flex-wrap: wrap; gap: 10px 16px; }
   .brand { flex: 1; }
   .nav { order: 3; width: 100%; margin: 0; }
   .nav button { flex: 1; justify-content: center; }
 }
+@media (max-width: 980px) {
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+}
 @media (max-width: 760px) {
   .two-col, .two-col.even { grid-template-columns: minmax(0, 1fr); }
   .row3 { grid-template-columns: minmax(0, 1fr); }
   .row2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .backup span { display: none; }
-  .backup { width: 40px; padding: 0; justify-content: center; }
+  .backup span, .restore span { display: none; }
+  .backup, .restore { width: 40px; padding: 0; justify-content: center; }
   /* tabs become a bottom bar, like a phone app */
   .nav {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; border-radius: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom));

@@ -1,5 +1,8 @@
 import { Capacitor } from '@capacitor/core';
-import { SCHEMA, SQL, validateEntry } from '../shared/queries.js';
+import {
+  SCHEMA, SQL, UID_INDEX, ADD_UID_COLUMN, SET_UID,
+  validateEntry, parseBackup, planRestore, newUid, uidBackfill,
+} from '../shared/queries.js';
 
 // One API for the whole UI.
 //  - In a browser (desktop):  talks to the local Node server (server/index.js).
@@ -26,6 +29,8 @@ const webApi = {
   add: (entry) =>
     http('/api/entries', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry) }),
   remove: (id) => http(`/api/entries/${id}`, { method: 'DELETE' }),
+  // text = contents of a backup .json file -> { added, skipped, invalid }
+  restore: (text) => http('/api/restore', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: text }),
   async backup() {
     const { name } = await http('/api/backup', { method: 'POST' });
     // also download a copy, e.g. to save on a USB drive
@@ -50,6 +55,7 @@ function getDb() {
         : await sqlite.createConnection('shop', false, 'no-encryption', 1, false);
       await db.open();
       await db.execute(SCHEMA);
+      await migrateUid(db);
       return db;
     })().catch((err) => {
       dbPromise = undefined; // try again next time
@@ -57,6 +63,19 @@ function getDb() {
     });
   }
   return dbPromise;
+}
+
+// Same upgrade as the desktop server: every entry gets a permanent unique ID
+async function migrateUid(db) {
+  try {
+    await db.query('SELECT uid FROM entries LIMIT 1');
+  } catch {
+    await db.execute(ADD_UID_COLUMN); // database made before IDs existed
+  }
+  const rows = (await db.query('SELECT * FROM entries ORDER BY id')).values ?? [];
+  const fill = uidBackfill(rows);
+  if (fill.length) await db.executeSet(fill.map((values) => ({ statement: SET_UID, values })));
+  await db.execute(UID_INDEX);
 }
 
 async function query(sql, params) {
@@ -94,7 +113,7 @@ const nativeApi = {
     const v = validateEntry(entry);
     if (v.error) throw new Error(v.error);
     const db = await getDb();
-    const res = await db.run(SQL.insert, v.params);
+    const res = await db.run(SQL.insert, [...v.params, newUid()]);
     await autoBackup();
     return { id: res.changes?.lastId };
   },
@@ -102,6 +121,17 @@ const nativeApi = {
     const db = await getDb();
     await db.run(SQL.remove, [Number(id)]);
     await autoBackup();
+  },
+  async restore(text) {
+    const parsed = parseBackup(text);
+    if (parsed.error) throw new Error(parsed.error);
+    const plan = planRestore(await query('SELECT * FROM entries'), parsed.entries);
+    if (plan.rows.length) {
+      const db = await getDb();
+      await db.executeSet(plan.rows.map((values) => ({ statement: SQL.insertRestore, values }))); // one transaction
+      await autoBackup();
+    }
+    return { added: plan.rows.length, skipped: plan.skipped, invalid: plan.invalid };
   },
   // Saves a dated backup file and opens the Android share sheet (Drive, WhatsApp, Files, e-mail …)
   async backup() {

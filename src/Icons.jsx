@@ -4,6 +4,7 @@ const PATHS = {
   dash: 'M4 20h16M7 20v-6M12 20V6M17 20v-9',
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   backup: 'M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7',
+  restore: 'M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5',
   globe: 'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3a14 14 0 010 18 14 14 0 010-18',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   search: 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3',

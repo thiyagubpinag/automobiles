@@ -3,7 +3,10 @@ import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SCHEMA, SQL, isDate, validateEntry } from '../shared/queries.js';
+import {
+  SCHEMA, SQL, UID_INDEX, ADD_UID_COLUMN, SET_UID,
+  isDate, validateEntry, parseBackup, planRestore, newUid, uidBackfill,
+} from '../shared/queries.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataDir = process.env.DATA_DIR || path.join(root, 'data');
@@ -19,6 +22,19 @@ db.exec(SCHEMA);
 const cols = db.prepare('PRAGMA table_info(entries)').all().map((c) => c.name);
 if (!cols.includes('item')) db.exec("ALTER TABLE entries ADD COLUMN item TEXT NOT NULL DEFAULT ''");
 if (!cols.includes('quantity')) db.exec('ALTER TABLE entries ADD COLUMN quantity REAL NOT NULL DEFAULT 0');
+
+// Give every entry a permanent unique ID (old entries get one now), then make it unique
+if (!cols.includes('uid')) db.exec(ADD_UID_COLUMN);
+{
+  const fill = uidBackfill(db.prepare('SELECT * FROM entries ORDER BY id').all());
+  if (fill.length) {
+    const setUid = db.prepare(SET_UID);
+    db.exec('BEGIN');
+    for (const [uid, id] of fill) setUid.run(uid, id);
+    db.exec('COMMIT');
+  }
+}
+db.exec(UID_INDEX);
 
 // Backups: consistent copies of the database made with SQLite's VACUUM INTO.
 const p2 = (n) => String(n).padStart(2, '0');
@@ -40,6 +56,25 @@ function autoBackup() {
 autoBackup();
 
 const app = express();
+
+// Restore: body is the text of a backup .json file. Adds missing entries, skips ones already stored.
+app.post('/api/restore', express.text({ type: '*/*', limit: '50mb' }), (req, res) => {
+  const parsed = parseBackup(req.body);
+  if (parsed.error) return res.status(400).json({ error: parsed.error });
+  const plan = planRestore(db.prepare('SELECT * FROM entries').all(), parsed.entries);
+  db.exec('BEGIN');
+  try {
+    const insert = db.prepare(SQL.insertRestore);
+    for (const row of plan.rows) insert.run(...row);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    return res.status(500).json({ error: 'Restore failed: ' + err.message });
+  }
+  autoBackup();
+  res.json({ added: plan.rows.length, skipped: plan.skipped, invalid: plan.invalid });
+});
+
 app.use(express.json());
 
 // Manual "Backup now": a new timestamped file that is never overwritten
@@ -74,7 +109,7 @@ app.get('/api/entries', (req, res) => {
 app.post('/api/entries', (req, res) => {
   const v = validateEntry(req.body);
   if (v.error) return res.status(400).json({ error: v.error });
-  const info = db.prepare(SQL.insert).run(...v.params);
+  const info = db.prepare(SQL.insert).run(...v.params, newUid());
   autoBackup();
   res.status(201).json({ id: Number(info.lastInsertRowid) });
 });
