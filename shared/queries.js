@@ -18,6 +18,14 @@ export const SCHEMA = `
     uid TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_entries_date ON entries(date);
+
+  -- The item list: names shown in the item box, with the stock the shop already had at the start
+  CREATE TABLE IF NOT EXISTS products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    opening_qty REAL NOT NULL DEFAULT 0 CHECK (opening_qty >= 0),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
 `;
 
 // Every entry has a permanent unique ID (uid) that never changes and is stored in backups.
@@ -33,7 +41,30 @@ export const SQL = {
   insertRestore:
     'INSERT INTO entries (date, kind, category, description, vehicle, payment, amount, item, quantity, created_at, uid) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
   remove: 'DELETE FROM entries WHERE id = ?',
-  itemNames: "SELECT item FROM entries WHERE item <> '' GROUP BY item COLLATE NOCASE ORDER BY item COLLATE NOCASE",
+  itemNames: 'SELECT name FROM products ORDER BY name COLLATE NOCASE',
+  // every item in the list with its totals over ALL entries; in stock = opening_qty + bought_qty - sold_qty
+  stock: `SELECT p.id, p.name, p.opening_qty,
+                 COALESCE(SUM(CASE WHEN e.kind='expense' THEN e.quantity END),0) AS bought_qty,
+                 COALESCE(SUM(CASE WHEN e.kind='expense' THEN e.amount   END),0) AS bought_amount,
+                 COALESCE(SUM(CASE WHEN e.kind='income'  THEN e.quantity END),0) AS sold_qty,
+                 COALESCE(SUM(CASE WHEN e.kind='income'  THEN e.amount   END),0) AS sold_amount,
+                 COUNT(e.id) AS entry_count
+          FROM products p LEFT JOIN entries e ON e.item = p.name COLLATE NOCASE
+          GROUP BY p.id ORDER BY p.name COLLATE NOCASE`,
+  addProduct: 'INSERT INTO products (name, opening_qty) VALUES (?,?)',
+  ensureProduct: 'INSERT OR IGNORE INTO products (name) VALUES (?)',
+  restoreProduct: 'INSERT OR IGNORE INTO products (name, opening_qty) VALUES (?,?)',
+  productName: 'SELECT name FROM products WHERE id = ?',
+  // rename / change opening stock; entries that used the old name are renamed too (run both together)
+  updateProduct: 'UPDATE products SET name = ?, opening_qty = ? WHERE id = ?',
+  renameEntries: 'UPDATE entries SET item = ? WHERE item = ? COLLATE NOCASE',
+  // deleting an item keeps its entries (money totals stay right) but unlinks them from the item
+  clearItem: "UPDATE entries SET item = '', quantity = 0 WHERE item = ? COLLATE NOCASE",
+  removeProduct: 'DELETE FROM products WHERE id = ?',
+  itemEntries: 'SELECT id, date, kind, quantity, amount, payment FROM entries WHERE item = ? COLLATE NOCASE ORDER BY date DESC, id DESC',
+  updateEntry: 'UPDATE entries SET date = ?, quantity = ?, amount = ? WHERE id = ?',
+  // puts every item name used in older entries into the list (safe to run again)
+  backfillProducts: "INSERT OR IGNORE INTO products (name) SELECT DISTINCT item FROM entries WHERE item <> ''",
   items: `SELECT item,
               COALESCE(SUM(CASE WHEN kind='income'  THEN quantity END),0) AS sold_qty,
               COALESCE(SUM(CASE WHEN kind='income'  THEN amount   END),0) AS sold_amount,
@@ -62,9 +93,28 @@ export function validateEntry(body) {
   return { params: [date, kind, category, description, vehicle, payment, amt, String(item).trim(), qty] };
 }
 
+// Edit of an existing entry's date / quantity / amount. Returns { error } or { params: [date, quantity, amount] }
+export function validateEntryEdit(body) {
+  const amt = Number(body?.amount);
+  const qty = Number(body?.quantity) || 0;
+  if (!isDate(body?.date)) return { error: 'Invalid date' };
+  if (!(amt > 0)) return { error: 'Amount must be more than 0' };
+  if (qty < 0) return { error: 'Quantity cannot be negative' };
+  return { params: [body.date, qty, amt] };
+}
+
+// Returns { error } or { params: [name, opening_qty] }
+export function validateProduct(body) {
+  const name = String(body?.name ?? '').trim();
+  const opening = Number(body?.opening_qty) || 0;
+  if (!name) return { error: 'Item name required' };
+  if (opening < 0) return { error: 'Opening stock cannot be negative' };
+  return { params: [name, opening] };
+}
+
 // ---- Restore from a backup .json file (the file made by "Backup now" on the phone) ----
 
-// Returns { error } or { entries }
+// Returns { error } or { entries, products }
 export function parseBackup(text) {
   let data;
   try {
@@ -74,7 +124,23 @@ export function parseBackup(text) {
   }
   const entries = Array.isArray(data) ? data : data?.entries;
   if (!Array.isArray(entries)) return { error: 'Not a valid backup file' };
-  return { entries };
+  const products = Array.isArray(data?.products) ? data.products : [];
+  return { entries, products };
+}
+
+// Item-list rows [[name, opening_qty], ...] to add (SQL.restoreProduct ignores names already there):
+// the backup's own item list plus every item name used by the entries being restored.
+export function restoreProducts(products, entryRows) {
+  const m = new Map();
+  for (const p of products) {
+    const v = validateProduct(p);
+    if (!v.error && !m.has(v.params[0].toLowerCase())) m.set(v.params[0].toLowerCase(), v.params);
+  }
+  for (const r of entryRows) {
+    const name = r[7]; // item is the 8th value of an entry row
+    if (name && !m.has(name.toLowerCase())) m.set(name.toLowerCase(), [name, 0]);
+  }
+  return [...m.values()];
 }
 
 // ---- Unique IDs ----

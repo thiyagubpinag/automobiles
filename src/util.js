@@ -1,6 +1,7 @@
 // These English values are what gets stored in the database; they are translated only for display.
 export const INCOME_CATEGORIES = ['Service / Repair', 'Spare parts sale', 'Washing', 'Other income'];
-export const EXPENSE_CATEGORIES = ['Spare parts purchase', 'Salary', 'Rent', 'Electricity', 'Tools', 'Other expense'];
+// 'Spare parts purchase' is not listed: buying stock is recorded from the Items tab (it still exists for those entries)
+export const EXPENSE_CATEGORIES = ['Salary', 'Rent', 'Electricity', 'Tools', 'Other expense'];
 export const PAYMENTS = ['Cash', 'UPI', 'Card'];
 
 const pad = (n) => String(n).padStart(2, '0');

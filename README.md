@@ -33,6 +33,14 @@ Older notes:
 2. Pick what it was for, type the amount, press **Save entry**.
 3. Use Today / Last 7 days / This month / Last 30 days to see totals, profit and a day-by-day chart.
 
+## Items & stock
+The **Items** tab (பொருட்கள்) is your item list. Items added here appear as suggestions in the *Item name* box on the Money In / Money Out pages, and any new item name you type there is added to the list automatically.
+- **Add stock:** enter the item name, the **quantity bought** and the **amount spent** (plus date and how it was paid) and press the button. This is saved as a **Money Out** entry (*Spare parts purchase*), so the spending shows up in Records and the Revenue Dashboard. Leave quantity and amount empty to only add the name. The *Add stock* button on a row fills in the name for you.
+- **Table** (all time): opening stock, bought, sold, **in stock** (= opening stock + bought − sold; red when 0 or less), money spent buying and money earned selling.
+- **Opening stock:** type the quantity the shop already had before using the app directly in the table (saved when you click away). It has no cost attached.
+- An item that has entries cannot be removed; unused items show a bin icon. Selling uses the same *Item name* + *Quantity* boxes on **Money In**.
+- Phone backups (`.json`) include the item list and opening stock, and Restore brings them back.
+
 ## Backups
 - **Automatic:** after every entry you add or delete, the app refreshes `data/backups/auto-YYYY-MM-DD.db` (one file per day, so there is a copy of each day's last state).
 - **Manual:** press **Backup now** at the top of the page. It saves a new `data/backups/backup-<date>_<time>.db` (never overwritten) and also downloads a copy you can keep on a USB drive.

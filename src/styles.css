@@ -91,6 +91,7 @@ svg { flex-shrink: 0; }
 .is-out .badge-icon { background: linear-gradient(135deg, #fb7185, var(--out-dark)); }
 .badge-icon.dash { background: linear-gradient(135deg, var(--sky), var(--blue)); }
 .badge-icon.list { background: linear-gradient(135deg, #818cf8, #4338ca); }
+.badge-icon.stock { background: linear-gradient(135deg, #f59e0b, #b45309); }
 
 .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; border: 1px solid #edf0f5; }
 .card h3 { font-size: 17px; margin-bottom: 12px; }
@@ -121,7 +122,10 @@ svg { flex-shrink: 0; }
   width: 100%; padding: 11px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; outline: none;
   transition: border-color .15s, box-shadow .15s;
 }
-.field input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15); }
+.field select {
+  width: 100%; padding: 11px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; outline: none; height: 44px;
+}
+.field input:focus, .field select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15); }
 .row2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
 .row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 
@@ -226,8 +230,40 @@ tbody tr:hover { background: #f8fafc; }
 .del { border: 0; background: none; color: #94a3b8; padding: 6px; border-radius: 8px; display: grid; place-items: center; }
 .del:hover { color: var(--out-dark); background: var(--out-soft); }
 
+/* ---------- items & stock ---------- */
+.kpis.two { grid-template-columns: repeat(2, 1fr); }
+.add-item { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.add-item .field { margin-bottom: 0; min-width: 140px; }
+.add-item .field.grow { flex: 1; min-width: 220px; }
+.add-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 20px; border: 0; border-radius: 10px;
+  background: linear-gradient(135deg, #f59e0b, #b45309); color: #fff; font-weight: 700; font-size: 15px;
+}
+.add-btn:hover { filter: brightness(1.06); }
+.add-item .full { flex-basis: 100%; margin: 0; }
+input.mini { width: 84px; padding: 6px 8px; text-align: right; border: 1.5px solid var(--line); border-radius: 8px; background: #fff; outline: none; }
+input.mini:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15); }
+.stock-pill { display: inline-block; min-width: 44px; padding: 3px 10px; border-radius: 999px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stock-pill.ok { background: var(--in-soft); color: var(--in-dark); }
+.stock-pill.zero { background: var(--out-soft); color: var(--out-dark); }
+.stock-note { margin: -6px 0 14px; padding: 8px 12px; border-radius: 10px; background: var(--in-soft); color: var(--in-dark); font-weight: 600; font-size: 14px; }
+.stock-note.short { background: var(--out-soft); color: var(--out-dark); }
+.stock-note.hint { background: #fffbeb; color: #92400e; font-weight: 500; margin: 0 0 16px; }
+.mini.wide { width: 150px; text-align: left; }
+.mini.name { width: 180px; text-align: left; }
+.linkish { border: 0; background: none; padding: 0; color: var(--ink); text-align: left; }
+.linkish:hover b { text-decoration: underline; }
+tr.hist-row td { background: #f8fafc; padding: 8px 16px 14px; white-space: normal; }
+table.hist { font-size: 14px; background: #fff; border-radius: 10px; }
+table.hist th { position: static; }
+.del-off { display: inline-block; width: 30px; }
+.acts { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.restock { display: inline-flex; align-items: center; gap: 4px; border: 1.5px solid #f59e0b; background: #fffbeb; color: #b45309; font-weight: 600; font-size: 13px; padding: 5px 10px; border-radius: 8px; white-space: nowrap; }
+.restock:hover { background: #fef3c7; }
+.add-item .toast.full { margin: 0; }
+
 /* ---------- responsive ---------- */
-@media (max-width: 1240px) {
+@media (max-width: 1560px) {
   .topbar-in { flex-wrap: wrap; gap: 10px 16px; }
   .brand { flex: 1; }
   .nav { order: 3; width: 100%; margin: 0; }

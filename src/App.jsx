@@ -3,6 +3,7 @@ import { LANGUAGES, useLang } from './i18n.jsx';
 import Icon from './Icons.jsx';
 import Logo from './Logo.jsx';
 import EntryPage from './EntryPage.jsx';
+import ItemsPage from './ItemsPage.jsx';
 import Dashboard from './Dashboard.jsx';
 import Records from './Records.jsx';
 import { api } from './api.js';
@@ -11,6 +12,7 @@ import { rangeFor, todayStr } from './util.js';
 const TABS = [
   ['in', 'tabIn', 'in'],
   ['out', 'tabOut', 'out'],
+  ['stock', 'tabStock', 'box'],
   ['dash', 'tabDash', 'dash'],
   ['list', 'tabList', 'list'],
 ];
@@ -28,6 +30,7 @@ export default function App() {
   const [daily, setDaily] = useState([]);
   const [items, setItems] = useState([]);
   const [itemNames, setItemNames] = useState([]);
+  const [stock, setStock] = useState([]);
   const [error, setError] = useState(false);
   const [backupMsg, setBackupMsg] = useState('');
 
@@ -59,17 +62,19 @@ export default function App() {
     try {
       const { from, to } = rangeFor(range);
       const today = todayStr();
-      const [e, d, i, n, td] = await Promise.all([
+      const [e, d, i, n, td, st] = await Promise.all([
         api.entries(from, to),
         api.daily(from, to),
         api.items(from, to),
         api.itemNames(),
         api.entries(today, today),
+        api.products(),
       ]);
       setEntries(e);
       setDaily(d);
       setItems(i);
       setItemNames(n);
+      setStock(st);
       setTodayEntries(td);
       setError(false);
     } catch {
@@ -140,8 +145,9 @@ export default function App() {
         {backupMsg && <p className="notice">{backupMsg}</p>}
         {error && <p className="notice bad">{t('noServer')}</p>}
 
-        {tab === 'in' && <EntryPage kind="income" itemNames={itemNames} todayEntries={todayEntries} onSaved={load} />}
-        {tab === 'out' && <EntryPage kind="expense" itemNames={itemNames} todayEntries={todayEntries} onSaved={load} />}
+        {tab === 'in' && <EntryPage kind="income" itemNames={itemNames} stock={stock} todayEntries={todayEntries} onSaved={load} />}
+        {tab === 'out' && <EntryPage kind="expense" itemNames={itemNames} stock={stock} todayEntries={todayEntries} onSaved={load} />}
+        {tab === 'stock' && <ItemsPage stock={stock} onChanged={load} />}
         {tab === 'dash' && <Dashboard range={range} setRange={setRange} entries={entries} daily={daily} items={items} />}
         {tab === 'list' && <Records range={range} setRange={setRange} entries={entries} onDelete={remove} />}
       </main>

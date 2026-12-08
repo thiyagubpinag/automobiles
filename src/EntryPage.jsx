@@ -5,7 +5,7 @@ import { api } from './api.js';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENTS, money, todayStr } from './util.js';
 
 // One page used for both "Money In" and "Money Out" (kind = 'income' | 'expense').
-export default function EntryPage({ kind, itemNames, todayEntries, onSaved }) {
+export default function EntryPage({ kind, itemNames, stock, todayEntries, onSaved }) {
   const { t, tc } = useLang();
   const isIn = kind === 'income';
   const categories = isIn ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
@@ -39,6 +39,12 @@ export default function EntryPage({ kind, itemNames, todayEntries, onSaved }) {
       setSaving(false);
     }
   }
+
+  // Money In: how many of the chosen item are left in stock (stock = opening + bought - sold)
+  const listed = isIn && stock.find((x) => x.name.toLowerCase() === f.item.trim().toLowerCase());
+  const left = listed ? Math.round((listed.opening_qty + listed.bought_qty - listed.sold_qty) * 1000) / 1000 : 0;
+  const sellQty = Number(f.quantity) || 0;
+  const short = listed && sellQty > left;
 
   const mine = todayEntries.filter((x) => x.kind === kind);
   const total = mine.reduce((s, x) => s + x.amount, 0);
@@ -76,21 +82,34 @@ export default function EntryPage({ kind, itemNames, todayEntries, onSaved }) {
             </div>
           </div>
 
-          <div className="row2">
-            <label className="field">
-              <span className="field-label">{t('itemName')}</span>
-              <input list={`items-${kind}`} value={f.item} onChange={set('item')} placeholder={t('itemPlaceholder')} />
-              <datalist id={`items-${kind}`}>
-                {itemNames.map((n) => (
-                  <option key={n} value={n} />
-                ))}
-              </datalist>
-            </label>
-            <label className="field">
-              <span className="field-label">{t('quantity')}</span>
-              <input type="number" inputMode="decimal" min="0" step="any" value={f.quantity} onChange={set('quantity')} placeholder="0" />
-            </label>
-          </div>
+          {isIn ? (
+            <>
+              <div className="row2">
+                <label className="field">
+                  <span className="field-label">{t('itemName')}</span>
+                  <input list={`items-${kind}`} value={f.item} onChange={set('item')} placeholder={t('itemPlaceholder')} />
+                  <datalist id={`items-${kind}`}>
+                    {itemNames.map((n) => (
+                      <option key={n} value={n} />
+                    ))}
+                  </datalist>
+                </label>
+                <label className="field">
+                  <span className="field-label">{t('quantity')}</span>
+                  <input type="number" inputMode="decimal" min="0" step="any" value={f.quantity} onChange={set('quantity')} placeholder="0" />
+                </label>
+              </div>
+              {listed && (
+                <p className={`stock-note ${short ? 'short' : ''}`}>
+                  {t('stockLeft', { n: left })}
+                  {sellQty > 0 && ` · ${t('stockAfter', { n: left - sellQty })}`}
+                  {short && <b> — {t('stockShort', { n: left })}</b>}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="stock-note hint">{t('buyStockHint')}</p>
+          )}
 
           <div className="field">
             <span className="field-label">{t('paidBy')}</span>

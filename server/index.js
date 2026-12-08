@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   SCHEMA, SQL, UID_INDEX, ADD_UID_COLUMN, SET_UID,
-  isDate, validateEntry, parseBackup, planRestore, newUid, uidBackfill,
+  isDate, validateEntry, validateEntryEdit, validateProduct, parseBackup, planRestore, restoreProducts, newUid, uidBackfill,
 } from '../shared/queries.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -35,6 +35,9 @@ if (!cols.includes('uid')) db.exec(ADD_UID_COLUMN);
   }
 }
 db.exec(UID_INDEX);
+
+// Item list: add every item name that older entries already used
+db.exec(SQL.backfillProducts);
 
 // Backups: consistent copies of the database made with SQLite's VACUUM INTO.
 const p2 = (n) => String(n).padStart(2, '0');
@@ -66,6 +69,8 @@ app.post('/api/restore', express.text({ type: '*/*', limit: '50mb' }), (req, res
   try {
     const insert = db.prepare(SQL.insertRestore);
     for (const row of plan.rows) insert.run(...row);
+    const addProduct = db.prepare(SQL.restoreProduct);
+    for (const p of restoreProducts(parsed.products, plan.rows)) addProduct.run(...p);
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');
@@ -110,14 +115,83 @@ app.post('/api/entries', (req, res) => {
   const v = validateEntry(req.body);
   if (v.error) return res.status(400).json({ error: v.error });
   const info = db.prepare(SQL.insert).run(...v.params, newUid());
+  if (v.params[7]) db.prepare(SQL.ensureProduct).run(v.params[7]); // new item names join the item list
   autoBackup();
   res.status(201).json({ id: Number(info.lastInsertRowid) });
 });
 
-// Item names used before (for suggestions while typing)
+// Item names in the item list (for suggestions while typing)
 app.get('/api/item-names', (_req, res) => {
   const rows = db.prepare(SQL.itemNames).all();
-  res.json(rows.map((r) => r.item));
+  res.json(rows.map((r) => r.name));
+});
+
+// Item list with stock: opening stock, bought, sold (all time)
+app.get('/api/products', (_req, res) => {
+  res.json(db.prepare(SQL.stock).all());
+});
+
+app.post('/api/products', (req, res) => {
+  const v = validateProduct(req.body);
+  if (v.error) return res.status(400).json({ error: v.error });
+  try {
+    const info = db.prepare(SQL.addProduct).run(...v.params);
+    res.status(201).json({ id: Number(info.lastInsertRowid) });
+  } catch {
+    res.status(409).json({ error: 'Item already exists' });
+  }
+});
+
+// Edit an item: new name and/or opening stock. Entries that used the old name follow the new one.
+app.put('/api/products/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const v = validateProduct(req.body);
+  if (v.error) return res.status(400).json({ error: v.error });
+  const old = db.prepare(SQL.productName).get(id);
+  if (!old) return res.status(404).end();
+  db.exec('BEGIN');
+  try {
+    db.prepare(SQL.updateProduct).run(...v.params, id);
+    db.prepare(SQL.renameEntries).run(v.params[0], old.name);
+    db.exec('COMMIT');
+  } catch {
+    db.exec('ROLLBACK');
+    return res.status(409).json({ error: 'Item already exists' });
+  }
+  autoBackup();
+  res.status(204).end();
+});
+
+// Delete an item. Its entries stay (money totals unchanged) but are no longer linked to an item.
+app.delete('/api/products/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const old = db.prepare(SQL.productName).get(id);
+  if (!old) return res.status(204).end();
+  db.exec('BEGIN');
+  try {
+    db.prepare(SQL.clearItem).run(old.name);
+    db.prepare(SQL.removeProduct).run(id);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    return res.status(500).json({ error: err.message });
+  }
+  autoBackup();
+  res.status(204).end();
+});
+
+// Every purchase / sale of one item (?name=)
+app.get('/api/item-entries', (req, res) => {
+  res.json(db.prepare(SQL.itemEntries).all(String(req.query.name || '')));
+});
+
+// Change the date / quantity / amount of an existing entry
+app.put('/api/entries/:id', (req, res) => {
+  const v = validateEntryEdit(req.body);
+  if (v.error) return res.status(400).json({ error: v.error });
+  db.prepare(SQL.updateEntry).run(...v.params, Number(req.params.id));
+  autoBackup();
+  res.status(204).end();
 });
 
 // Per-item totals between ?from= and ?to=: quantity sold / bought and money

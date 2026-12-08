@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import {
   SCHEMA, SQL, UID_INDEX, ADD_UID_COLUMN, SET_UID,
-  validateEntry, parseBackup, planRestore, newUid, uidBackfill,
+  validateEntry, validateEntryEdit, validateProduct, parseBackup, planRestore, restoreProducts, newUid, uidBackfill,
 } from '../shared/queries.js';
 
 // One API for the whole UI.
@@ -26,6 +26,15 @@ const webApi = {
   daily: (from, to) => http(`/api/daily?from=${from}&to=${to}`),
   items: (from, to) => http(`/api/items?from=${from}&to=${to}`),
   itemNames: () => http('/api/item-names'),
+  products: () => http('/api/products'),
+  addProduct: (p) =>
+    http('/api/products', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }),
+  updateProduct: (id, p) =>
+    http(`/api/products/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }),
+  itemEntries: (name) => http(`/api/item-entries?name=${encodeURIComponent(name)}`),
+  updateEntry: (id, e) =>
+    http(`/api/entries/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(e) }),
+  removeProduct: (id) => http(`/api/products/${id}`, { method: 'DELETE' }),
   add: (entry) =>
     http('/api/entries', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry) }),
   remove: (id) => http(`/api/entries/${id}`, { method: 'DELETE' }),
@@ -76,6 +85,7 @@ async function migrateUid(db) {
   const fill = uidBackfill(rows);
   if (fill.length) await db.executeSet(fill.map((values) => ({ statement: SET_UID, values })));
   await db.execute(UID_INDEX);
+  await db.run(SQL.backfillProducts); // item list: names used by older entries
 }
 
 async function query(sql, params) {
@@ -86,7 +96,8 @@ async function query(sql, params) {
 // Backup file = a JSON copy of every entry
 async function snapshot() {
   const rows = await query('SELECT * FROM entries ORDER BY id');
-  return JSON.stringify({ app: 'shop-revenue', exported_at: new Date().toISOString(), entries: rows }, null, 2);
+  const products = await query('SELECT name, opening_qty FROM products ORDER BY id');
+  return JSON.stringify({ app: 'shop-revenue', exported_at: new Date().toISOString(), entries: rows, products }, null, 2);
 }
 
 async function writeBackup(path, directory) {
@@ -108,12 +119,51 @@ const nativeApi = {
   entries: (from, to) => query(SQL.list, [from, to]),
   daily: (from, to) => query(SQL.daily, [from, to]),
   items: (from, to) => query(SQL.items, [from, to]),
-  itemNames: async () => (await query(SQL.itemNames)).map((r) => r.item),
+  itemNames: async () => (await query(SQL.itemNames)).map((r) => r.name),
+  products: () => query(SQL.stock),
+  async addProduct(p) {
+    const v = validateProduct(p);
+    if (v.error) throw new Error(v.error);
+    const db = await getDb();
+    await db.run(SQL.addProduct, v.params); // throws if the name already exists
+    await autoBackup();
+  },
+  async updateProduct(id, p) {
+    const v = validateProduct(p);
+    if (v.error) throw new Error(v.error);
+    const old = (await query(SQL.productName, [Number(id)]))[0];
+    if (!old) return;
+    const db = await getDb();
+    await db.executeSet([
+      { statement: SQL.updateProduct, values: [...v.params, Number(id)] }, // fails if the new name is taken
+      { statement: SQL.renameEntries, values: [v.params[0], old.name] },
+    ]);
+    await autoBackup();
+  },
+  async removeProduct(id) {
+    const old = (await query(SQL.productName, [Number(id)]))[0];
+    if (!old) return;
+    const db = await getDb();
+    await db.executeSet([
+      { statement: SQL.clearItem, values: [old.name] },
+      { statement: SQL.removeProduct, values: [Number(id)] },
+    ]);
+    await autoBackup();
+  },
+  itemEntries: (name) => query(SQL.itemEntries, [name]),
+  async updateEntry(id, e) {
+    const v = validateEntryEdit(e);
+    if (v.error) throw new Error(v.error);
+    const db = await getDb();
+    await db.run(SQL.updateEntry, [...v.params, Number(id)]);
+    await autoBackup();
+  },
   async add(entry) {
     const v = validateEntry(entry);
     if (v.error) throw new Error(v.error);
     const db = await getDb();
     const res = await db.run(SQL.insert, [...v.params, newUid()]);
+    if (v.params[7]) await db.run(SQL.ensureProduct, [v.params[7]]); // new item names join the item list
     await autoBackup();
     return { id: res.changes?.lastId };
   },
@@ -126,9 +176,14 @@ const nativeApi = {
     const parsed = parseBackup(text);
     if (parsed.error) throw new Error(parsed.error);
     const plan = planRestore(await query('SELECT * FROM entries'), parsed.entries);
-    if (plan.rows.length) {
+    const items = restoreProducts(parsed.products, plan.rows);
+    const set = [
+      ...plan.rows.map((values) => ({ statement: SQL.insertRestore, values })),
+      ...items.map((values) => ({ statement: SQL.restoreProduct, values })),
+    ];
+    if (set.length) {
       const db = await getDb();
-      await db.executeSet(plan.rows.map((values) => ({ statement: SQL.insertRestore, values }))); // one transaction
+      await db.executeSet(set); // one transaction
       await autoBackup();
     }
     return { added: plan.rows.length, skipped: plan.skipped, invalid: plan.invalid };

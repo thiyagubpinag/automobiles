@@ -11,6 +11,10 @@ const PATHS = {
   check: 'M5 13l4 4L19 7',
   trend: 'M3 17l6-6 4 4 8-8M15 7h6v6',
   receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  box: 'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8',
+  plus: 'M12 5v14M5 12h14',
+  edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z',
+  x: 'M6 6l12 12M18 6L6 18',
 };
 
 export default function Icon({ name, size = 20 }) {
