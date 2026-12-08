@@ -51,7 +51,14 @@ export default function App() {
     if (!file) return;
     setBackupMsg(t('restoring'));
     try {
-      const r = await api.restore(await file.text());
+      let text;
+      if (/\.xlsx$/i.test(file.name)) {
+        const { xlsxToBackupText } = await import('./excel.js');
+        text = await xlsxToBackupText(await file.arrayBuffer()); // Excel backup -> same data the .json backup holds
+      } else {
+        text = await file.text();
+      }
+      const r = await api.restore(text);
       setBackupMsg(t('restoreDone', r) + (r.invalid ? t('restoreInvalid', r) : ''));
       load();
     } catch {

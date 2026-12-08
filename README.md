@@ -39,7 +39,7 @@ The **Items** tab (பொருட்கள்) is your item list. Items added h
 - **Table** (all time): opening stock, bought, sold, **in stock** (= opening stock + bought − sold; red when 0 or less), money spent buying and money earned selling.
 - **Opening stock:** type the quantity the shop already had before using the app directly in the table (saved when you click away). It has no cost attached.
 - An item that has entries cannot be removed; unused items show a bin icon. Selling uses the same *Item name* + *Quantity* boxes on **Money In**.
-- Phone backups (`.json`) include the item list and opening stock, and Restore brings them back.
+- Phone backups (`.xlsx`) include the item list and opening stock, and Restore brings them back.
 
 ## Backups
 - **Automatic:** after every entry you add or delete, the app refreshes `data/backups/auto-YYYY-MM-DD.db` (one file per day, so there is a copy of each day's last state).
@@ -72,8 +72,8 @@ Make an installable APK file to give to the shop:
 - Send it to the phone (USB, WhatsApp, Drive), open it and allow *Install unknown apps* when asked.
 
 Notes
-- **Backup now** on the phone saves a `backup-<date>_<time>.json` file and opens the share sheet – send it to Google Drive / WhatsApp / e-mail to keep it safe. A copy of the day's data is also refreshed automatically inside the app after every change.
+- **Backup now** on the phone saves a `backup-<date>_<time>.xlsx` Excel file (sheets "Entries" and "Items"; open it in Excel or Google Sheets) and opens the share sheet – send it to Google Drive / WhatsApp / e-mail to keep it safe. A copy of the day's data is also refreshed automatically inside the app after every change.
 - **Uninstalling the app deletes its data**, so take a backup first.
-- **Restore (மீட்டெடு):** press **Restore** at the top and pick a backup `.json` file (the one made by *Backup now* on the phone). Entries that are missing are added back; entries already in the app are skipped, so restoring the same file twice does not create duplicates. It never deletes anything. Every entry has a permanent unique ID (`uid`, a random UUID made when the entry is saved and stored in backups) and that ID decides "already in the app". Entries made before IDs existed got an ID worked out from their contents, so old backup files still restore without duplicates. Deleting an entry and then restoring an old backup brings it back. A backup from the phone can also be restored into the desktop app the same way. (The desktop *Backup now* makes a `.db` file; to restore that one, stop the app and copy it over `data/shop.db`.)
+- **Restore (மீட்டெடு):** press **Restore** at the top and pick a backup `.xlsx` Excel file (the one made by *Backup now* on the phone; older `.json` backups still work). Entries that are missing are added back; entries already in the app are skipped, so restoring the same file twice does not create duplicates. It never deletes anything. Every entry has a permanent unique ID (`uid`, a random UUID made when the entry is saved and stored in backups) and that ID decides "already in the app". Entries made before IDs existed got an ID worked out from their contents, so old backup files still restore without duplicates. Deleting an entry and then restoring an old backup brings it back. A backup from the phone can also be restored into the desktop app the same way. (The desktop *Backup now* makes a `.db` file; to restore that one, stop the app and copy it over `data/shop.db`.)
 - The app icon is made from `assets/`; to change it run `npx @capacitor/assets generate --android`.
 - The desktop app (`npm start`) and the Android app share the same code and the same database layout (`shared/queries.js`).

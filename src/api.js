@@ -93,23 +93,32 @@ async function query(sql, params) {
   return (await db.query(sql, params)).values ?? [];
 }
 
-// Backup file = a JSON copy of every entry
-async function snapshot() {
-  const rows = await query('SELECT * FROM entries ORDER BY id');
+// Automatic backup file = a JSON copy of every entry; manual backup = the same data as an Excel file
+async function snapshotRows() {
+  const entries = await query('SELECT * FROM entries ORDER BY id');
   const products = await query('SELECT name, opening_qty FROM products ORDER BY id');
-  return JSON.stringify({ app: 'shop-revenue', exported_at: new Date().toISOString(), entries: rows, products }, null, 2);
+  return { entries, products };
 }
 
 async function writeBackup(path, directory) {
   const { Filesystem, Encoding } = await import('@capacitor/filesystem');
-  return Filesystem.writeFile({ path, data: await snapshot(), directory, encoding: Encoding.UTF8, recursive: true });
+  const { entries, products } = await snapshotRows();
+  const json = JSON.stringify({ app: 'shop-revenue', exported_at: new Date().toISOString(), entries, products }, null, 2);
+  return Filesystem.writeFile({ path, data: json, directory, encoding: Encoding.UTF8, recursive: true });
+}
+
+async function writeExcelBackup(path, directory) {
+  const { Filesystem } = await import('@capacitor/filesystem');
+  const { toXlsxBase64 } = await import('./excel.js');
+  const { entries, products } = await snapshotRows();
+  return Filesystem.writeFile({ path, data: await toXlsxBase64(entries, products), directory, recursive: true }); // no encoding = binary (base64 in)
 }
 
 // Deletes the oldest backup files so the folder cannot grow forever: keeps `keep` newest files that start with `prefix`
 async function prune(prefix, keep) {
   const { Filesystem, Directory } = await import('@capacitor/filesystem');
   const { files } = await Filesystem.readdir({ path: 'backups', directory: Directory.Data });
-  const names = files.map((f) => f.name ?? f).filter((n) => n.startsWith(prefix) && n.endsWith('.json')).sort();
+  const names = files.map((f) => f.name ?? f).filter((n) => n.startsWith(prefix) && /\.(json|xlsx)$/.test(n)).sort();
   for (const n of names.slice(0, -keep)) await Filesystem.deleteFile({ path: `backups/${n}`, directory: Directory.Data });
 }
 
@@ -197,14 +206,14 @@ const nativeApi = {
     }
     return { added: plan.rows.length, skipped: plan.skipped, invalid: plan.invalid };
   },
-  // Saves a dated backup file and opens the Android share sheet (Drive, WhatsApp, Files, e-mail …)
+  // Saves a dated Excel file and opens the Android share sheet (Drive, WhatsApp, Files, e-mail …)
   async backup() {
     const d = new Date();
-    const name = `backup-${dayStamp(d)}_${p2(d.getHours())}-${p2(d.getMinutes())}-${p2(d.getSeconds())}.json`;
+    const name = `backup-${dayStamp(d)}_${p2(d.getHours())}-${p2(d.getMinutes())}-${p2(d.getSeconds())}.xlsx`;
     const { Directory } = await import('@capacitor/filesystem');
-    await writeBackup(`backups/${name}`, Directory.Data);
+    await writeExcelBackup(`backups/${name}`, Directory.Data);
     await prune('backup-', 10).catch(() => {}); // keep the last 10 manual backups inside the app
-    const { uri } = await writeBackup(name, Directory.Cache);
+    const { uri } = await writeExcelBackup(name, Directory.Cache);
     try {
       const { Share } = await import('@capacitor/share');
       await Share.share({ title: name, files: [uri], dialogTitle: name });
